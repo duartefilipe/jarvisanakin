@@ -4,6 +4,8 @@ services:
   jarvis-server:
     build: ./server
     image: jarvis-server:latest
+    # o Portainer remonta a imagem a cada "Pull and redeploy"
+    pull_policy: build
     container_name: jarvis-server
     restart: unless-stopped
     # a rede do proprio servidor: sem isso o anuncio de descoberta (UDP 8779)
