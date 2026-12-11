@@ -700,9 +700,36 @@ def _avisos():
              "audio": _AUDIO_AVISO.get(i["id"])} for i in Handler.lembretes.avisos()]
 
 
+def publicar_no_ha():
+    """Os lembretes do Jarvis viram o sensor sensor.jarvis_lembretes no Home
+    Assistant, no mesmo formato do Alexa Media Player (sorted_active, com
+    alarmTime em milissegundos): um cartão que já lê a Alexa lê este também."""
+    from datetime import datetime
+    itens = Handler.lembretes.pendentes()
+    ativos = [{"reminderLabel": i["titulo"], "tipo": i["tipo"],
+               "alarmTime": int(datetime.fromisoformat(i["quando"]).timestamp() * 1000),
+               "quando": i["quando"]} for i in itens]
+    return Handler.ha.publicar("sensor.jarvis_lembretes", str(len(ativos)), {
+        "friendly_name": "Jarvis Próximo lembrete",
+        "icon": "mdi:bell-ring",
+        "sorted_active": ativos,
+        "proximo": ativos[0]["quando"] if ativos else None,
+    })
+
+
 def vigia_lembretes(intervalo=3):
-    """Na hora marcada, o lembrete vira aviso: o painel mostra e lê em voz alta."""
+    """Na hora marcada, o lembrete vira aviso: o painel mostra e lê em voz alta.
+    Também mantém o sensor dos lembretes no Home Assistant em dia."""
+    publicado, ultima = None, 0
     while True:
+        try:
+            # publica quando a lista muda, e a cada 5 min (o HA esquece ao reiniciar)
+            marca = json.dumps(Handler.lembretes.pendentes(), sort_keys=True)
+            if Handler.ha.configured and (marca != publicado or time.time() - ultima > 300):
+                if publicar_no_ha():
+                    publicado, ultima = marca, time.time()
+        except Exception as ex:
+            log(f"lembrete: não publiquei no HA: {ex}")
         try:
             for item in Handler.lembretes.vencidos():
                 frase = {"timer": f"O {item['titulo'].lower()} acabou.",

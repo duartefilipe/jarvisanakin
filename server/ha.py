@@ -185,6 +185,18 @@ class HomeAssistant:
                 return eid
         return None
 
+    def publicar(self, entidade, estado, atributos):
+        """Cria ou atualiza uma entidade no HA (some se o HA reiniciar: quem
+        publica repete de tempos em tempos)."""
+        if not self.configured:
+            return False
+        try:
+            self._call(f"/api/states/{entidade}", method="POST",
+                       payload={"state": estado, "attributes": atributos}, timeout=15)
+            return True
+        except (urllib.error.URLError, OSError):
+            return False
+
     def aparelhos_alexa(self):
         """[(entity_id, nome)] dos players que podem receber um pedido: as Echos,
         os grupos de cômodos da Alexa e as Fire TVs (o Spotify fica de fora)."""
