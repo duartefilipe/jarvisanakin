@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- um painel simples: moldura e três blocos -->
+    <path
+        android:fillColor="#4DA3FF"
+        android:pathData="M30,34h20v14h-20z" />
+    <path
+        android:fillColor="#4DA3FF"
+        android:pathData="M56,34h22v14h-22z" />
+    <path
+        android:fillColor="#3DDC84"
+        android:pathData="M30,54h48v20h-48z" />
+</vector>

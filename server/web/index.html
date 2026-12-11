@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>jarvisAnakin</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- primeira execução: cobre a tela até a pessoa terminar ou pular -->
+<div id="setup" class="setup hidden">
+  <div class="setup-box">
+    <div class="setup-passos">
+      <span class="passo on" data-passo="1">1</span>
+      <span class="passo" data-passo="2">2</span>
+      <span class="passo" data-passo="3">3</span>
+    </div>
+
+    <div class="setup-conteudo" data-passo="1">
+      <h2 class="titulo">Bem-vindo</h2>
+      <p class="lead">Este painel mostra o que acontece nos seus computadores e na sua casa,
+        no celular ou no navegador. Vamos deixá-lo pronto em três passos.</p>
+      <div class="campo-linha">
+        <label>Nome do painel</label>
+        <input type="text" id="setup-titulo" value="jarvisAnakin">
+        <div class="ajuda">Aparece no topo da tela e na aba do navegador.</div>
+      </div>
+      <div class="campo-linha">
+        <label>Senha do painel</label>
+        <input type="password" id="setup-senha" placeholder="deixe vazio para não pedir senha">
+        <div class="ajuda">Sem senha, qualquer um na sua rede abre o painel.</div>
+      </div>
+    </div>
+
+    <div class="setup-conteudo hidden" data-passo="2">
+      <h2 class="titulo">Sua casa</h2>
+      <p class="lead">Ligando o Home Assistant, o painel mostra luzes e sensores — e o Jarvis
+        passa a responder, usando a IA que já está configurada lá.</p>
+      <div class="campo-linha">
+        <label>Endereço do Home Assistant</label>
+        <input type="text" id="setup-ha-url" placeholder="http://192.168.31.229:8123">
+      </div>
+      <div class="campo-linha">
+        <label>Token de longa duração</label>
+        <input type="password" id="setup-ha-token" placeholder="Perfil › Tokens, no próprio HA">
+      </div>
+      <div class="linha">
+        <button class="btn" id="setup-testar">Testar conexão</button>
+        <span class="hint" id="setup-ha-aviso"></span>
+      </div>
+      <div class="campo-linha hidden" id="setup-agente-linha" style="margin-top:14px">
+        <label>Agente de conversa do Jarvis</label>
+        <select id="setup-agente"></select>
+        <div class="ajuda">O que responde às perguntas. Escolha o do Gemini, se tiver.</div>
+      </div>
+      <p class="hint" style="color:var(--muted);margin-top:12px">Pode pular: dá para configurar
+        depois em Geral.</p>
+    </div>
+
+    <div class="setup-conteudo hidden" data-passo="3">
+      <h2 class="titulo">Escolha um começo</h2>
+      <p class="lead">Uma página pronta para você não começar do zero. Depois é só arrastar os
+        widgets em Páginas.</p>
+      <div id="setup-modelos" class="modelos"></div>
+    </div>
+
+    <div class="setup-rodape">
+      <button class="btn ghost" id="setup-pular">Pular tudo</button>
+      <div class="linha">
+        <button class="btn ghost hidden" id="setup-voltar">Voltar</button>
+        <button class="btn primary" id="setup-avancar">Continuar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header id="topbar">
+  <div class="brand">
+    <span class="logo">◧</span>
+    <span id="nome-painel">jarvisAnakin</span>
+    <span class="version" id="versao"></span>
+  </div>
+  <div class="pill" id="pill-agents"><span class="dot"></span><span>procurando…</span></div>
+  <div class="pill" id="pill-ha"><span class="dot"></span><span>Home Assistant</span></div>
+  <div class="topbar-right">
+    <button class="btn ghost" id="btn-reverter">Reverter</button>
+    <button class="btn primary" id="btn-salvar">Salvar</button>
+    <span class="hint" id="salvar-aviso"></span>
+  </div>
+</header>
+
+<div id="corpo">
+
+  <nav id="side">
+    <button class="nav" data-view="painel"><span class="ico">▦</span><span class="texto">Painel</span></button>
+    <button class="nav" data-view="paginas"><span class="ico">◫</span><span class="texto">Páginas</span></button>
+    <button class="nav" data-view="agents"><span class="ico">▤</span><span class="texto">Computadores</span></button>
+    <button class="nav" data-view="celulares"><span class="ico">▯</span><span class="texto">Celulares</span></button>
+    <button class="nav" data-view="geral"><span class="ico">⚙</span><span class="texto">Geral</span></button>
+    <button class="nav" data-view="avancado"><span class="ico">⌘</span><span class="texto">Avançado</span></button>
+  </nav>
+
+  <main id="main">
+
+    <!-- ------------------------------------------------------------ painel -->
+    <section id="view-painel" class="view">
+      <!-- "so-painel": no aplicativo some tudo isto, ficando só os widgets -->
+      <h2 class="titulo so-painel">Painel</h2>
+      <p class="lead so-painel">O painel como ele aparece no celular. Escolha de qual computador
+        vêm os dados e qual página mostrar; para mudar o que aparece, vá em Páginas.</p>
+      <div class="linha so-painel" style="margin-bottom:16px">
+        <label class="pick">Computador <select id="agent-pick"></select></label>
+        <label class="pick">Página <select id="page-pick"></select></label>
+      </div>
+      <div id="grid" class="grid"></div>
+      <div id="pontos" class="pontos hidden"></div>
+      <div id="vazio" class="vazio hidden">
+        <p>Nenhum computador conectado.</p>
+        <p class="small">Rode o agent num computador e ele aparece aqui sozinho.</p>
+      </div>
+    </section>
+
+    <!-- ----------------------------------------------------------- páginas -->
+    <section id="view-paginas" class="view hidden">
+      <h2 class="titulo">Páginas</h2>
+      <p class="lead">Cada página é uma grade de widgets. Escolha uma na lista, arraste os
+        widgets abaixo e defina suas opções. A primeira é a página inicial.</p>
+
+      <div class="card">
+        <div id="page-list"></div>
+        <button class="btn ghost" id="btn-nova-pagina" style="width:100%;margin-top:10px">+ Nova página</button>
+      </div>
+
+      <!-- escolher um modelo em vez de começar com a página vazia -->
+      <div class="card hidden" id="modelos-card">
+        <h3>Começar de um modelo</h3>
+        <p class="hint" style="color:var(--muted);margin-bottom:12px">Uma página pronta, que
+          você ajusta depois.</p>
+        <div id="modelos" class="modelos"></div>
+        <button class="btn ghost sm" id="btn-cancelar-modelo" style="margin-top:12px">Cancelar</button>
+      </div>
+
+      <div class="editor">
+        <div>
+          <div class="card">
+            <div class="linha">
+              <input type="text" id="page-name" placeholder="Nome da página" style="flex:1;min-width:160px">
+              <label class="pick">Orientação
+                <select id="orientation-pick">
+                  <option value="landscape">Deitado</option>
+                  <option value="portrait">Em pé</option>
+                </select>
+              </label>
+              <button class="btn ghost sm" id="btn-encaixar">Encaixar na tela</button>
+              <button class="btn danger sm" id="btn-excluir-pagina">Excluir página</button>
+            </div>
+            <div class="linha page-opcoes">
+              <label class="chave" title="Desligada, a página some do celular mas continua salva">
+                <input type="checkbox" id="page-exibida"> Exibida</label>
+              <label class="chave" title="Aparece sozinha quando o computador para de responder">
+                <input type="checkbox" id="page-offline"> PC desligado</label>
+              <label class="pick">Voltar à inicial após
+                <select id="page-voltar">
+                  <option value="">padrão (Geral › Tela)</option>
+                  <option value="0">nunca</option>
+                  <option value="30">30 s</option>
+                  <option value="90">1,5 min</option>
+                  <option value="300">5 min</option>
+                  <option value="900">15 min</option>
+                </select>
+              </label>
+              <button class="btn ghost sm" id="btn-inicial">⌂ Tornar página inicial</button>
+            </div>
+          </div>
+
+          <div class="abas">
+            <button class="aba on" data-mode="layout">Disposição</button>
+            <button class="aba" data-mode="preview">Prévia no celular</button>
+          </div>
+
+          <div id="mode-layout">
+            <div id="canvas" class="canvas"></div>
+            <p class="lead" style="margin-top:10px">Arraste um widget para movê-lo, puxe o canto
+              para redimensionar. Clique para editar suas opções.</p>
+          </div>
+
+          <div id="mode-preview" class="hidden">
+            <div id="phone" class="phone">
+              <div class="phone-screen"><div id="preview" class="grid preview-grid"></div></div>
+            </div>
+            <p class="lead center" style="margin-top:12px">Como fica no celular, com os dados de
+              verdade — e aqui também dá para arrastar e redimensionar.</p>
+          </div>
+        </div>
+
+        <aside class="lado">
+          <div class="card" id="inspector">
+            <h3>Widget</h3>
+            <p class="hint" style="color:var(--muted)">Clique num widget para editá-lo, ou
+              adicione um da lista.</p>
+          </div>
+          <div class="card">
+            <h3>Adicionar um widget</h3>
+            <input type="text" id="widget-search" placeholder="Buscar…">
+            <div id="catalogo" class="catalogo"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------ computadores -->
+    <section id="view-agents" class="view hidden">
+      <h2 class="titulo">Computadores</h2>
+      <p class="lead">Os computadores que enviam dados para o painel. O agent não tem janela:
+        ele só coleta e executa o que o painel pedir.</p>
+
+      <div class="card hidden" id="pedidos-card" style="border-color:var(--accent-edge)">
+        <h3>Querem entrar</h3>
+        <p class="hint" style="color:var(--muted);margin-bottom:12px">Estes computadores
+          acharam o painel na rede e estão esperando sua permissão.</p>
+        <div id="pedidos" class="rows"></div>
+      </div>
+
+      <div id="agent-cards" class="cards" style="margin-bottom:14px"></div>
+
+      <div class="card">
+        <h3>Ligar um computador novo</h3>
+        <p class="hint" style="color:var(--muted);margin-bottom:12px">O agent acha o painel
+          sozinho na rede. Não é preciso endereço nem chave: basta aprovar aqui.</p>
+        <ol class="passos">
+          <li>Copie a pasta <code>agent</code> para o computador.</li>
+          <li>Rode <code>pip install psutil</code> (opcional, mas recomendado).</li>
+          <li>Rode <code>python agent.py</code>.</li>
+          <li>O computador aparece aqui em <b>Querem entrar</b>. Clique em Aprovar.</li>
+        </ol>
+        <details>
+          <summary class="dim small" style="cursor:pointer">Prefiro configurar à mão</summary>
+          <p class="hint" style="color:var(--muted);margin:10px 0">Preencha <code>server</code> e
+            <code>agentKey</code> no <code>config.json</code> do agent:</p>
+          <div class="linha">
+            <input type="text" id="agent-key" readonly style="flex:1;min-width:200px">
+            <button class="btn" id="btn-copiar-chave">Copiar chave</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- --------------------------------------------------------- celulares -->
+    <section id="view-celulares" class="view hidden">
+      <h2 class="titulo">Celulares</h2>
+      <p class="lead">Pareie um celular por Wi-Fi para ele mostrar o painel. O código vale uma
+        vez só e vence em 5 minutos.</p>
+
+      <div class="card">
+        <h3>Parear um celular</h3>
+        <button class="btn primary" id="btn-parear">Gerar código de pareamento</button>
+        <div id="pair-box" class="pair hidden">
+          <canvas id="qr" width="220" height="220"></canvas>
+          <div class="pair-info">
+            <label class="dim small">Link de pareamento</label>
+            <input type="text" id="pair-link" readonly style="margin-top:6px">
+            <p class="hint" style="color:var(--muted);margin-top:8px">Expira em
+              <span id="pair-ttl">5:00</span>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Celulares pareados</h3>
+        <div id="phone-list" class="rows"></div>
+      </div>
+
+      <div class="card">
+        <h3>Aplicativo</h3>
+        <div id="app-info"></div>
+        <p class="hint" style="color:var(--muted);margin-top:10px">Para publicar uma versão nova,
+          copie o APK para a pasta abaixo com o nome
+          <code>jarvis-&lt;versionCode&gt;-&lt;versionName&gt;.apk</code>. Os celulares percebem
+          sozinhos na próxima abertura.</p>
+        <input type="text" id="apk-dir" readonly style="margin-top:8px">
+      </div>
+    </section>
+
+    <!-- -------------------------------------------------------------- geral -->
+    <section id="view-geral" class="view hidden">
+      <h2 class="titulo">Geral</h2>
+      <p class="lead">As configurações do server. Senhas e tokens aparecem mascarados e só são
+        gravados quando você os altera.</p>
+      <div id="settings"></div>
+    </section>
+
+    <!-- ----------------------------------------------------------- avançado -->
+    <section id="view-avancado" class="view hidden">
+      <h2 class="titulo">Avançado</h2>
+      <p class="lead">O layout em JSON, como fica gravado no disco. Útil para copiar uma página
+        de um lugar para outro ou para guardar um backup.</p>
+      <div class="card">
+        <h3>Informações</h3>
+        <div id="info" class="rows"></div>
+      </div>
+      <div class="card">
+        <h3>Layout</h3>
+        <textarea id="json" spellcheck="false" style="min-height:300px;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
+        <div class="linha" style="margin-top:10px">
+          <button class="btn" id="btn-aplicar-json">Aplicar JSON</button>
+          <button class="btn ghost" id="btn-baixar-json">Baixar layout</button>
+          <span class="hint err" id="json-erro"></span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

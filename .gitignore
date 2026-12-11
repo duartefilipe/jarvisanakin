@@ -1,0 +1,19 @@
+# dados e segredos: config com o token do HA, chave dos agents, fotos, logs
+server/data/
+agent/config.json
+*.log
+
+# Android: build, SDK local e chaves de assinatura
+app/app/build/
+app/build/
+app/.gradle/
+app/local.properties
+*.apk
+*.keystore
+*.jks
+
+# Python e editores
+__pycache__/
+*.pyc
+.idea/
+.vscode/

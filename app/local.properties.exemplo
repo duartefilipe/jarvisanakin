@@ -1,0 +1,3 @@
+# Copie para local.properties e ajuste o caminho do SDK.
+# Este arquivo não vai para o repositório: o caminho muda em cada máquina.
+sdk.dir=C\:\\Users\\SEU-USUARIO\\AppData\\Local\\Android\\Sdk

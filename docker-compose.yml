@@ -1,0 +1,24 @@
+# Portainer: Stacks › Add stack › Repository, apontando para este repositório
+# (Compose path: docker-compose.yml). Para atualizar: "Pull and redeploy".
+services:
+  jarvis-server:
+    build: ./server
+    image: jarvis-server:latest
+    container_name: jarvis-server
+    restart: unless-stopped
+    # a rede do proprio servidor: sem isso o anuncio de descoberta (UDP 8779)
+    # nao sai do container, e os agents teriam de receber o endereco a mao
+    network_mode: host
+    volumes:
+      # config.json, layout.json, lembretes e os APKs ficam aqui, fora da imagem
+      - jarvis-data:/data
+    environment:
+      JARVIS_DATA: /data
+      TZ: America/Sao_Paulo
+      # so na primeira subida, com o volume vazio: copia config (com o token do
+      # HA), paginas, lembretes e APKs de um server que ja roda. Depois nao faz
+      # nada. Apague ou deixe vazio se for comecar do zero.
+      JARVIS_IMPORTAR_DE: ${JARVIS_IMPORTAR_DE:-http://192.168.31.154:8780}
+
+volumes:
+  jarvis-data:
