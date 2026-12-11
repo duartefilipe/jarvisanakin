@@ -27,14 +27,14 @@ _CHAMADO = re.compile(r"^\s*(hey|ei|ok|oi)?\s*jarvis[\s,.!]*", re.I)
 
 
 def pedido(texto):
-    """Se a fala é para a Alexa, devolve (tipo, comando); senão None.
-    tipo: 'lembrete' ou 'musica'."""
+    """Se a fala é para a Alexa, devolve ('musica', comando); senão None."""
     texto = _CHAMADO.sub("", (texto or "").strip()).strip()
     if not texto:
         return None
     s = _simples(texto)
+    # lembretes, alarmes e timers ficam no próprio Jarvis: nunca vão para a Alexa
     if _LEMBRETE.search(s):
-        return "lembrete", texto
+        return None
     if _TOCAR.search(s) or (_MUSICA.search(s) and re.search(r"\b(to[cq]|coloc|ouvir)\w*", s)):
         return "musica", texto
     if _CONTROLE.search(s) and _SOM.search(s):

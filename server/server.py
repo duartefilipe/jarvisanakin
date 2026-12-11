@@ -610,8 +610,10 @@ def _conversa_viva():
 _SEM_HORA = {"titulo": None, "ate": 0}
 _AUDIO_AVISO = {}   # id do lembrete -> id do áudio que o lê
 _CONSULTA = re.compile(r"\b(quais|qual|que|tenho|tem|meus|lista\w*|fal\w*)\b.*\blembrete")
-_CRIAR = re.compile(r"\b(me\s+lembr\w*|lembr\w*-me|lembrete|alarme|despert\w*|acord\w*|timer|"
-                    r"temporizador|cronometro|me\s+avis\w*|avis\w*-me)\b")
+_CRIAR = re.compile(r"\b(lembr\w*|alarme|despert\w*|acord\w*|timer|temporizador|cronometro|"
+                    r"me\s+avis\w*|avis\w*-me)\b")
+# pergunta sobre a memória, não pedido: "você lembra o que eu disse?"
+_NAO_E_PEDIDO = re.compile(r"\b(voce|vc|tu)\s+(se\s+)?lembr\w*")
 _APAGA = re.compile(r"\b(cancel\w*|apag\w*|remov\w*|exclu\w*|tir\w*|delet\w*)\b.*\b(lembrete|alarme|timer|temporizador)")
 
 
@@ -656,7 +658,7 @@ def _pedido_de_lembrete(pergunta):
             return _criar_lembrete(titulo, entendido["quando"], "lembrete")
         _SEM_HORA["titulo"] = None
 
-    if not _CRIAR.search(s):
+    if not _CRIAR.search(s) or _NAO_E_PEDIDO.search(s):
         return None
     entendido = lembretes.entender(texto)
     if not entendido:
