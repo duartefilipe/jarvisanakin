@@ -23,7 +23,7 @@ agent (PC, sem janela) ──métricas──►  server (Portainer)  ──pergu
 |---|---|
 | Server HTTP com painel | ✅ testado |
 | Agent headless (CPU, RAM, disco, rede, GPU) | ✅ dados reais |
-| **Música tocando, processos, bateria, volume, uptime** | ✅ no Windows |
+| **Música tocando, processos, bateria, volume, uptime** | ✅ no Windows e no Linux |
 | **Controle de mídia e volume pelo painel** | ✅ testado no PC real |
 | **Editor de páginas com arrastar e soltar** | ✅ mover, redimensionar, salvar |
 | **Catálogo com 32 widgets em 8 categorias** | ✅ com busca |
@@ -154,9 +154,10 @@ Para fixar o endereço e pular a aprovação, preencha `server` e `agentKey` no
 | Processos (agrupados por programa) | Windows, Linux, macOS | psutil |
 | Tempo ligado | Windows, Linux, macOS | psutil |
 | Bateria | notebooks | psutil |
-| GPU (uso, temperatura, VRAM) | onde houver NVIDIA | `nvidia-smi` |
-| **Música tocando** | Windows | PowerShell |
-| **Volume e mudo** | Windows | PowerShell |
+| GPU (uso, temperatura, VRAM) | NVIDIA em qualquer sistema; qualquer placa no Windows; AMD no Linux | `nvidia-smi`; PowerShell; `amdgpu` |
+| **Música tocando** | Windows; Linux (qualquer player MPRIS) | PowerShell; `busctl` |
+| **Volume e mudo** | Windows; Linux | PowerShell; `wpctl` (PipeWire) ou `pactl` |
+| **Bloquear e apagar a tela** | Windows; Linux | PowerShell; logind e Mutter (GNOME) ou `xset` (X11) |
 
 O agent declara no `hello` o que sabe fazer; o painel só oferece os widgets
 correspondentes. Num Linux sem GPU, o widget de GPU simplesmente não aparece.
@@ -164,6 +165,14 @@ correspondentes. Num Linux sem GPU, o widget de GPU simplesmente não aparece.
 No Windows, mídia e volume vêm de [helper.ps1](./agent/helper.ps1) — um PowerShell
 que fica vivo e responde em **0,02 s** por leitura. Abrir um processo novo a cada
 ciclo custaria quase um segundo de CPU.
+
+No Linux, o mesmo papel é de [platform_linux.py](./agent/platform_linux.py), com
+a mesma cara de dados: a mídia vem de qualquer player que fale MPRIS (Spotify,
+Chrome, Firefox, VLC), pelo `busctl` do systemd; o volume, do `wpctl`; a GPU AMD,
+do sysfs do `amdgpu`. Lá abrir um processo custa milissegundos, então não há
+ajudante residente — o ciclo inteiro leva uns 20 ms.
+
+A placa Intel aparece no Linux só com o nome: o driver não publica o uso sem root.
 
 ### Atalhos
 
@@ -175,6 +184,20 @@ Defina no `config.json` do computador:
   { "name": "calc", "label": "Calculadora", "cmd": "calc.exe" }
 ]
 ```
+
+Quando o mesmo PC liga em dois sistemas (dual boot com a pasta num disco
+compartilhado), `cmd` aceita um comando por sistema — `windows`, `linux` ou `mac`.
+Sistema sem chave fica sem o atalho; endereços (`https://...`) servem nos dois:
+
+```json
+{ "name": "calc", "label": "Calculadora",
+  "cmd": { "windows": "calc.exe", "linux": "gnome-calculator" } }
+```
+
+O painel só mostra os atalhos que funcionam no sistema em que o PC está agora.
+No Linux, cada programa abre na sua própria unidade do systemd (`systemd-run`):
+herda a sessão gráfica, mesmo com o agent subindo antes do login, e não fecha
+quando o agent reinicia.
 
 O agent publica apenas **nome e rótulo** no `hello`; o comando nunca sai do PC.
 O painel manda só o nome — então ninguém na rede faz o agent rodar o que quiser.

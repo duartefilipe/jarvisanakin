@@ -1,0 +1,2 @@
+# scripts de shell precisam de LF: com CRLF o Linux nao acha o /bin/sh
+*.sh text eol=lf

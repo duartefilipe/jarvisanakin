@@ -51,6 +51,26 @@ if sys.platform == "win32":
 else:
     winhelp = None
 
+# no Linux, midia, volume, GPU e tela vem de outro ajudante, com a mesma cara
+linhelp = None
+if sys.platform.startswith("linux"):
+    try:
+        import platform_linux as linhelp
+    except ImportError:
+        linhelp = None
+
+# o nome do sistema nas chaves de "cmd" dos atalhos
+SISTEMA = {"win32": "windows", "darwin": "mac"}.get(
+    sys.platform, "linux" if sys.platform.startswith("linux") else sys.platform)
+
+
+def ajudante():
+    """O ajudante deste sistema (midia, volume, GPU e tela), ou None."""
+    for mod in (winhelp, linhelp):
+        if mod and mod.available():
+            return mod
+    return None
+
 try:
     import achar_server
 except ImportError:
@@ -219,6 +239,11 @@ def collect_disk():
     rows = []
     if psutil:
         for part in psutil.disk_partitions(all=False):
+            # no Linux cada snap e um squashfs montado, e o /boot/efi e minusculo:
+            # sem pular esses, eles ocupam as 6 vagas e os discos de verdade somem
+            if part.fstype in ("squashfs", "overlay", "tmpfs") \
+                    or part.mountpoint.startswith(("/snap/", "/boot")):
+                continue
             # cdrom vazio e unidade de rede caida travam o usage: pular o que falhar
             try:
                 usage = psutil.disk_usage(part.mountpoint)
@@ -257,12 +282,17 @@ def collect_gpu():
     """A placa de video principal, mais a lista de todas.
 
     NVIDIA pelo nvidia-smi, que da a temperatura; no Windows, qualquer placa
-    (AMD, Intel) pelos contadores do sistema, os mesmos do Gerenciador de Tarefas.
+    (AMD, Intel) pelos contadores do sistema, os mesmos do Gerenciador de Tarefas;
+    no Linux, AMD pelo sysfs do amdgpu.
     """
     nvidia = collect_gpu_nvidia()
-    placas = winhelp.gpus() if (winhelp and winhelp.available()) else []
+    h = ajudante()
+    placas = h.gpus() if h else []
     if nvidia:
         if placas:
+            if h is linhelp:
+                # o sysfs nao le placa NVIDIA: ela entra na lista pelo nvidia-smi
+                placas = [dict(nvidia, integrada=False)] + placas
             nvidia["placas"] = placas
         return nvidia
     if not placas:
@@ -398,9 +428,12 @@ def capabilities():
         caps += ["ram", "net", "processes"]
         if collect_battery():
             caps.append("battery")
-    if shutil.which("nvidia-smi") or (winhelp and winhelp.available() and winhelp.gpus()):
+    h = ajudante()
+    # placa so com nome (a Intel no Linux) nao tem o que mostrar no widget
+    placas = h.gpus() if h else []
+    if shutil.which("nvidia-smi") or any("percent" in g or g.get("vramTotalMb") for g in placas):
         caps.append("gpu")
-    if winhelp and winhelp.available():
+    if h:
         caps.append("media")
     return caps
 
@@ -412,9 +445,10 @@ def collect():
                        ("battery", collect_battery())):
         if value:
             metrics[key] = value
-    # midia, volume e bateria do Windows vêm do ajudante, numa chamada só
-    if winhelp and winhelp.available():
-        for key, value in (winhelp.snapshot() or {}).items():
+    # midia e volume (e a bateria, no Windows) vêm do ajudante, numa chamada só
+    h = ajudante()
+    if h:
+        for key, value in (h.snapshot() or {}).items():
             if value:
                 metrics[key] = value
     return metrics
@@ -424,6 +458,9 @@ def collect():
 def lock_screen():
     if sys.platform == "win32":
         subprocess.run(["rundll32.exe", "user32.dll,LockWorkStation"], timeout=10)
+        return
+    if linhelp:
+        linhelp.lock()
         return
     for cmd in (["loginctl", "lock-session"], ["xdg-screensaver", "lock"]):
         if shutil.which(cmd[0]):
@@ -436,15 +473,17 @@ def run_command(cfg, command):
     kind = (command.get("kind") or "").strip()
 
     if kind == "media":
-        if not (winhelp and winhelp.available()):
-            raise RuntimeError("controle de midia so no Windows por enquanto")
-        winhelp.media_command((command.get("name") or "").strip())
+        h = ajudante()
+        if not h:
+            raise RuntimeError("controle de midia indisponivel neste sistema")
+        h.media_command((command.get("name") or "").strip())
         return
 
     if kind == "volume":
-        if not (winhelp and winhelp.available()):
-            raise RuntimeError("controle de volume so no Windows por enquanto")
-        winhelp.volume_command((command.get("name") or "").strip(), command.get("value"))
+        h = ajudante()
+        if not h:
+            raise RuntimeError("controle de volume indisponivel neste sistema")
+        h.volume_command((command.get("name") or "").strip(), command.get("value"))
         return
 
     if kind != "shortcut":
@@ -460,26 +499,57 @@ def run_command(cfg, command):
         return
     builtin = shortcut.get("builtin")
     if builtin:
-        if builtin in ("mute", "monitor-off", "playpause", "next", "prev") \
-                and not (winhelp and winhelp.available()):
-            raise RuntimeError(f"\"{builtin}\" so no Windows por enquanto")
+        h = ajudante()
+        if builtin in BUILTINS_DO_AJUDANTE and not h:
+            raise RuntimeError(f"\"{builtin}\" indisponivel neste sistema")
         if builtin == "mute":
-            winhelp.volume_command("toggle")
+            h.volume_command("toggle")
         elif builtin == "monitor-off":
-            winhelp.tela("desligar")
+            h.tela("desligar")
         elif builtin in ("playpause", "next", "prev"):
-            winhelp.media_command(builtin)
+            h.media_command(builtin)
         else:
             raise RuntimeError(f"acao pronta desconhecida: {builtin}")
         return
-    cmd = shortcut.get("cmd")
+    cmd = comando_do_atalho(shortcut)
     if not cmd:
+        if shortcut.get("cmd"):
+            raise RuntimeError(f"atalho \"{name}\" sem comando para {SISTEMA}")
         raise RuntimeError(f"atalho \"{name}\" sem cmd nem builtin")
     abrir(cmd)
 
 
+# as acoes prontas que dependem do ajudante do sistema; "lock" anda sozinho
+BUILTINS_DO_AJUDANTE = ("mute", "monitor-off", "playpause", "next", "prev")
+
+
+def comando_do_atalho(shortcut):
+    """O comando do atalho para este sistema.
+
+    "cmd" pode ser um texto, que vale em qualquer sistema, ou um objeto por
+    sistema, para o mesmo config servir quando o PC liga no Windows ou no Linux:
+    {"windows": "calc.exe", "linux": "gnome-calculator"}. Sistema sem chave no
+    objeto fica sem o atalho.
+    """
+    cmd = shortcut.get("cmd")
+    if isinstance(cmd, dict):
+        return cmd.get(SISTEMA)
+    return cmd
+
+
+def atalho_disponivel(shortcut):
+    """Se o atalho funciona neste sistema: so esses aparecem no painel."""
+    builtin = shortcut.get("builtin")
+    if builtin:
+        return builtin == "lock" or (builtin in BUILTINS_DO_AJUDANTE and ajudante() is not None)
+    return bool(comando_do_atalho(shortcut))
+
+
 def abrir(cmd):
     """Abre um programa, um endereco ou roda uma linha de comando."""
+    if linhelp:
+        linhelp.abrir(cmd)
+        return
     if sys.platform == "win32" and isinstance(cmd, str):
         texto = cmd.strip()
         # endereco (https:, ms-settings:, shell:AppsFolder\...) ou programa sem
@@ -660,7 +730,8 @@ def main():
              # só o nome e o rótulo viajam: o comando em si nunca sai daqui
              "shortcuts": [{"name": s.get("name"), "label": s.get("label") or s.get("name"),
                             "icon": s.get("icon") or "", "color": s.get("color") or ""}
-                           for s in cfg.get("shortcuts") or [] if s.get("name")],
+                           for s in cfg.get("shortcuts") or []
+                           if s.get("name") and atalho_disponivel(s)],
              "pastasFotos": sugerir_pastas()}
 
     # nada a configurar à mão: acha o server na rede e pede para entrar
